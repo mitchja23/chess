@@ -5,50 +5,70 @@ import model.GameData;
 
 import java.util.List;
 
-public class ClientHelperFunctions{
+public class ClientHelperFunctions {
     private final ServerFacade server;
     private String token;
     private List<GameData> games;
-    private  GameplayClient gameplay;
+    private GameplayClient gameplay;
 
 
-    public ClientHelperFunctions (String url){
+    public ClientHelperFunctions(String url) {
         server = new ServerFacade(url);
     }
 
-    public GameplayClient getGameplay(){
+    public GameplayClient getGameplay() {
         return gameplay;
     }
 
 
-    private String openGame(String username){
+    private String openGame(String username) {
         return username == null ? "open" : username;
     }
 
-    public boolean registerHelper(String[] args){
-        if(args.length == 4){
-            try{
-                AuthData data = server.register(args[1],args[2],args[3]);
+    private Integer selectGame(String number) {
+
+        if (games == null) {
+            System.out.println("List games first");
+            return null;
+        }
+        try {
+            int selectedGame = Integer.parseInt(number);
+            if (selectedGame < 1 || selectedGame > games.size()) {
+                System.out.println("Invalid game");
+                return null;
+            }
+            return games.get(selectedGame - 1).gameID();
+        } catch (NumberFormatException e) {
+            System.out.println("Game must be a number");
+            return null;
+        }
+    }
+
+
+    public boolean registerHelper(String[] args) {
+        if (args.length == 4) {
+            try {
+                AuthData data = server.register(args[1], args[2], args[3]);
                 token = data.authToken();
                 System.out.println("Registered!");
                 return true;
-            }catch (ResponseErrors e){
+            } catch (ResponseErrors e) {
                 System.out.println("Could not register.");
             }
-        }else{
+        } else {
             System.out.println("register <USERNAME> <PASSWORD> <EMAIL>");
         }
         return false;
     }
 
-    public boolean loginHelper(String[] args){
+    public boolean loginHelper(String[] args) {
         if (args.length == 3) {
-            try{
+            try {
                 AuthData data = server.login(args[1], args[2]);
                 token = data.authToken();
                 System.out.println("Welcome " + data.username());
                 return true;
-            }catch (ResponseErrors e){
+            } catch (ResponseErrors e) {
                 System.out.println("Could not login.");
             }
         } else {
@@ -57,48 +77,48 @@ public class ClientHelperFunctions{
         return false;
     }
 
-    public boolean logoutHelper(){
-        try{
+    public boolean logoutHelper() {
+        try {
             server.logout(token);
             token = null;
             System.out.println("logged out!");
             return true;
-        }catch (ResponseErrors e){
+        } catch (ResponseErrors e) {
             System.out.println("Failed to logout");
         }
         return false;
     }
 
-    public void createHelper(String[] args){
-        if(args.length == 2){
-            try{
-                server.createGame(token,args[1]);
+    public void createHelper(String[] args) {
+        if (args.length == 2) {
+            try {
+                server.createGame(token, args[1]);
                 System.out.println("Created game " + args[1]);
-            }catch (ResponseErrors e){
+            } catch (ResponseErrors e) {
                 System.out.println("Could not create Game.");
             }
-        }else{
+        } else {
             System.out.println("create: <NAME>");
         }
     }
 
-    public void listHelper(String[] args){
+    public void listHelper(String[] args) {
         if (args.length == 1) {
-            try{
+            try {
                 games = server.listGames(token);
 
-                if(games.isEmpty()){
+                if (games.isEmpty()) {
                     System.out.println("No current games");
                 }
-                for(int i = 0; i < games.size(); i++){
+                for (int i = 0; i < games.size(); i++) {
 
                     GameData game = games.get(i);
                     String white = openGame(game.whiteUsername());
                     String black = openGame(game.blackUsername());
-                    System.out.println("Game " + (i+1) + ". " + game.gameName() + " White: " + white + " Black: " + black);
+                    System.out.println("Game " + (i + 1) + ". " + game.gameName() + " White: " + white + " Black: " + black);
                 }
 
-            }catch (ResponseErrors e){
+            } catch (ResponseErrors e) {
                 System.out.println("Could not list games.");
             }
         } else {
@@ -106,60 +126,51 @@ public class ClientHelperFunctions{
         }
     }
 
-    public boolean joinHelper(String[] args){
-        if(args.length == 3){
-            try{
-                int selectedGame = Integer.parseInt(args[1]);
-                if(games == null || selectedGame <1 || selectedGame > games.size()){
-                    System.out.println("Invalid game");
-                    return false;
-                }
-
-                int gameID = games.get(selectedGame - 1).gameID();
-                String color = args[2].toUpperCase();
-
-                server.joinGame(token, color, gameID);
-                gameplay = new GameplayClient(server, token, gameID, color);
-                gameplay.connect();
-                return true;
-
-            }catch (NumberFormatException e){
-                System.out.println("Game must be a number.");
-            } catch (ResponseErrors e) {
-                System.out.println("Could not join game.");
-            }
-        } else {
+    public boolean joinHelper(String[] args) {
+        if (args.length != 3) {
             System.out.println("Usage: join <NUMBER> <WHITE|BLACK>");
+            return false;
         }
-        return false;
+
+        Integer gameID = selectGame(args[1]);
+        if (gameID == null) {
+            return false;
+        }
+        try {
+
+            String color = args[2].toUpperCase();
+
+            server.joinGame(token, color, gameID);
+            gameplay = new GameplayClient(server, token, gameID, color);
+            gameplay.connect();
+            return true;
+
+        } catch (ResponseErrors e) {
+            System.out.println("Could not join game.");
+            return false;
+        }
     }
 
-    public boolean observeHelper(String[] args){
-        if(args.length == 2){
-            try{
-                int selectedGame = Integer.parseInt(args[1]);
-                if(games == null || selectedGame <1 || selectedGame > games.size()){
-                    System.out.println("Invalid game");
-                    return false;
-                }
-
-                int gameID = games.get(selectedGame - 1).gameID();
-
-                gameplay = new GameplayClient(server, token, gameID, "WHITE");
-                gameplay.connect();
-                return true;
-
-            }catch (NumberFormatException e){
-                System.out.println("Game must be a number.");
-            } catch (ResponseErrors e) {
-                System.out.println("Could not observe game");
-            }
-        } else {
+    public boolean observeHelper(String[] args) {
+        if (args.length != 2) {
             System.out.println("Usage: observe <NUMBER>");
+            return false;
         }
-        return false;
-    }
 
+        Integer gameID = selectGame(args[1]);
+        if (gameID == null) {
+            return false;
+        }
+        try {
+            gameplay = new GameplayClient(server, token, gameID, "WHITE");
+            gameplay.connect();
+            return true;
+
+        } catch (ResponseErrors e) {
+            System.out.println("Could not observe game");
+            return false;
+        }
+    }
 
 
 }
