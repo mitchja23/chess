@@ -1,8 +1,5 @@
 package client;
-import chess.ChessGame;
-import chess.ChessMove;
-import chess.ChessPiece;
-import chess.ChessPosition;
+import chess.*;
 import model.AuthData;
 import model.GameData;
 import ui.BoardUI;
@@ -11,6 +8,7 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class ClientHelperFunctions implements MessageObserver{
@@ -256,5 +254,33 @@ public class ClientHelperFunctions implements MessageObserver{
         }
 
 
+    public void highlightHelper(String[] args){
+        if(args.length != 2){
+            System.out.println("Usage: highlight <SQUARE>");
+            return;
+        }
+        if(currentGame == null){
+            System.out.println("No game loaded");
+            return;
+        }
+        ChessPosition position = readPosition(args[1]);
+
+        if(position == null){
+            System.out.println("Improper tile name");
+            return;
+        }
+        if(currentGame.getBoard().getPiece(position) == null){
+            System.out.println("No piece on tile");
+            return;
+        }
+
+        List<ChessPosition> highlights = new ArrayList<>();
+        highlights.add(position);
+        for(ChessMove move : currentGame.validMoves(position)){
+            highlights.add(move.getEndPosition());
+        }
+        BoardUI.createBoard(currentGame.getBoard(), playerColor,highlights);
+
+    }
 
 }

@@ -106,7 +106,10 @@ public class Repl {
             }
         }else if(words[0].equalsIgnoreCase("move")){
             helpers.moveHelper(words);
+        }else if(words[0].equalsIgnoreCase("highlight")){
+            helpers.highlightHelper(words);
         }
+
 
         else{
             System.out.println("Unknown Command");

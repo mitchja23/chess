@@ -5,6 +5,9 @@ import chess.ChessGame;
 import chess.ChessPiece;
 import chess.ChessPosition;
 
+import java.util.Collection;
+import java.util.List;
+
 public class BoardUI {
     private static String icon(ChessPiece chessPiece){
         if (chessPiece != null){
@@ -53,14 +56,20 @@ public class BoardUI {
         return EscapeSequences.EMPTY;
     }
 
-    private static void colors(ChessBoard board, int row, int col){
+    private static void colors(ChessBoard board, int row, int col, Collection<ChessPosition> highlights){
         var piece = board.getPiece(new ChessPosition(row, col));
         String boardColor;
         String playerColor;
         if((row + col) %2 != 0){
             boardColor = EscapeSequences.SET_BG_COLOR_GREEN;
+            if(highlights.contains(new ChessPosition(row, col))){
+                boardColor = EscapeSequences.SET_BG_COLOR_YELLOW;
+            }
         }else{
             boardColor = EscapeSequences.SET_BG_COLOR_DARK_GREEN;
+            if(highlights.contains(new ChessPosition(row, col))){
+                boardColor = EscapeSequences.SET_BG_COLOR_YELLOW;
+            }
         }
         if(piece != null){
             if(piece.getTeamColor() == ChessGame.TeamColor.WHITE){
@@ -75,15 +84,15 @@ public class BoardUI {
 
     }
 
-    private static void makeRow(ChessBoard board, int row, String color){
+    private static void makeRow(ChessBoard board, int row, String color, Collection<ChessPosition> highlights){
         System.out.print(EscapeSequences.SET_BG_COLOR_LIGHT_GREY  + EscapeSequences.SET_TEXT_COLOR_BLACK + " " + row + " ");
         if(color.equals("WHITE")){
             for(int col = 1; col <= 8; col++){
-                colors(board,row, col);
+                colors(board,row, col,highlights);
             }
         }else{
             for(int col = 8; col >= 1; col--){
-                colors(board,row, col);
+                colors(board,row, col, highlights);
             }
         }
         System.out.print(EscapeSequences.SET_BG_COLOR_LIGHT_GREY + EscapeSequences.SET_TEXT_COLOR_BLACK  + " " + row + " ");
@@ -106,14 +115,19 @@ public class BoardUI {
     }
 
     public static void createBoard(ChessBoard board, String color){
+        createBoard(board, color, List.of());
+
+    }
+
+    public static void createBoard(ChessBoard board, String color, Collection<ChessPosition> highlights){
         rowLabels(color);
         if (color.equals("WHITE")){
             for(int row = 8; row >= 1; row--){
-                makeRow(board, row, color);
+                makeRow(board, row, color, highlights);
             }
         }else{
             for(int row = 1; row <= 8; row++){
-                makeRow(board, row, color);
+                makeRow(board, row, color, highlights);
             }
         }
         rowLabels(color);
