@@ -45,6 +45,7 @@ public class WebSocketHandler {
             move(ctx, moveCommand);
 
         }else if(command.getCommandType() == UserGameCommand.CommandType.LEAVE){
+            leave(ctx, command);
 
         }else if(command.getCommandType() == UserGameCommand.CommandType.RESIGN){
 
@@ -150,6 +151,40 @@ public class WebSocketHandler {
         if (currentState != null){
             NotificationMessage stateMessage = new NotificationMessage(opponentName + currentState);
         }
+
+    }
+
+
+    private void leave(WsMessageContext ctx, UserGameCommand command) throws DataAccessException{
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null){
+            ErrorMessage message = new ErrorMessage("Error: Not logged in");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+        GameData data = gameDAO.getGame(command.getGameID());
+        if (data == null){
+            ErrorMessage message = new ErrorMessage("Error: Game does not exist");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+
+        String username = auth.username();
+        ChessGame.TeamColor color = getColor(username, data);
+
+        if(color == ChessGame.TeamColor.WHITE){
+            GameData game = new GameData(data.gameID(), null, data.blackUsername(), data.gameName(), data.game());
+            gameDAO.updateGame(game);
+        }
+        else if(color == ChessGame.TeamColor.BLACK){
+            GameData game = new GameData(data.gameID(), data.whiteUsername(), null, data.gameName(), data.game());
+            gameDAO.updateGame(game);
+        }
+
+
+
+
+
 
     }
 
