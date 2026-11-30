@@ -1,7 +1,5 @@
 package client;
-import chess.ChessBoard;
 import chess.ChessGame;
-import com.google.gson.Gson;
 import model.AuthData;
 import model.GameData;
 import ui.BoardUI;
@@ -133,10 +131,12 @@ public class ClientHelperFunctions implements MessageObserver{
                     System.out.println("Invalid game");
                     return;
                 }
-                server.joinGame(token, args[2].toUpperCase(), games.get(selectedGame - 1).gameID());
-                ChessBoard board = new ChessBoard();
-                board.resetBoard();
-                BoardUI.createBoard(board, args[2].toUpperCase());
+
+                this.currentGameID = games.get(selectedGame - 1).gameID();
+                server.joinGame(token, args[2].toUpperCase(), currentGameID);
+                playerColor = args[2].toUpperCase();
+                server.connect(token, currentGameID, this);
+
             }catch (NumberFormatException e){
                 System.out.println("Game must be a number.");
             } catch (ResponseErrors e) {
@@ -155,11 +155,15 @@ public class ClientHelperFunctions implements MessageObserver{
                     System.out.println("Invalid game");
                     return;
                 }
-                ChessBoard board = new ChessBoard();
-                board.resetBoard();
-                BoardUI.createBoard(board, "WHITE");
+
+                this.currentGameID = games.get(selectedGame -1).gameID();
+                playerColor = "WHITE";
+                server.connect(token, currentGameID, this);
+
             }catch (NumberFormatException e){
                 System.out.println("Game must be a number.");
+            } catch (ResponseErrors e) {
+                System.out.println("Could not observe game");
             }
         } else {
             System.out.println("Usage: observe <NUMBER>");
