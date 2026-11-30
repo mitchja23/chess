@@ -61,6 +61,7 @@ public class WebSocketHandler {
     }
 
     public void wsClose(WsCloseContext ctx){
+        connections.remove(ctx);
 
     }
 

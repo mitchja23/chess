@@ -4,6 +4,8 @@ package server;
 import dataaccess.sql.SqlAuthDAO;
 import dataaccess.sql.SqlGameDAO;
 import dataaccess.sql.SqlUserDAO;
+import io.javalin.websocket.WsConfig;
+import server.websocket.WebSocketHandler;
 import service.*;
 import dataaccess.*;
 import com.google.gson.Gson;
@@ -19,6 +21,7 @@ public class Server {
     private final UserService userService;
     private final GameService gameService;
     private final ClearService clearService;
+    private final WebSocketHandler webSocketHandler;
 
     public Server() {
         try {
@@ -29,6 +32,7 @@ public class Server {
             userService = new UserService(userDAO, authDAO);
             gameService = new GameService(gameDAO, authDAO);
             clearService = new ClearService(gameDAO, authDAO, userDAO);
+            webSocketHandler = new WebSocketHandler(authDAO, gameDAO);
         } catch (DataAccessException ex) {
             throw new RuntimeException("failed use sqlDAOs", ex);
         }
@@ -41,6 +45,7 @@ public class Server {
                 .put("/game", this::joinGame)
                 .get("/game", this::listGames)
                 .delete("/db", this::clear)
+                .ws("/ws", this::webSocket)
                 .exception(Exception.class, (e, ctx) -> {
                     if (e instanceof BadRequestException) {
                         ctx.status(400);
@@ -72,6 +77,12 @@ public class Server {
         }
         ctx.contentType("application/json");
         ctx.result(serializer.toJson(userService.login(request)));
+    }
+
+    private void webSocket(WsConfig ws){
+        ws.onConnect(webSocketHandler::wsConnect);
+        ws.onMessage(webSocketHandler::wsMessage);
+        ws.onClose(webSocketHandler::wsClose);
     }
 
     private void logout(Context ctx) throws Exception {
