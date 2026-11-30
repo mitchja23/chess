@@ -15,11 +15,15 @@ public class ChessGame {
 
     public  TeamColor currentColor;
     private  ChessBoard board;
+    private boolean gameOver;
+
+
 
     public ChessGame() {
         currentColor = TeamColor.WHITE;
         board = new ChessBoard();
         board.resetBoard();
+
 
     }
 
@@ -47,6 +51,15 @@ public class ChessGame {
         WHITE,
         BLACK
     }
+
+    public boolean isGameOver(){
+        return gameOver;
+    }
+
+    public void setGameOver(boolean gameOver){
+        this.gameOver = gameOver;
+    }
+
 
     /**
      * Gets all valid moves for a piece at the given location

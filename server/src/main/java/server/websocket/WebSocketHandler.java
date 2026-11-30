@@ -101,6 +101,11 @@ public class WebSocketHandler {
             return;
         }
 
+        if(data.game().isGameOver()){
+            sendError(ctx, "Error: Game is over");
+            return;
+        }
+
         String username = auth.username();
         ChessGame.TeamColor color = getColor(username, data);
         if(color == null){
@@ -122,7 +127,7 @@ public class WebSocketHandler {
             sendError(ctx, "Error: invalid move");
             return;
         }
-        gameDAO.updateGame(data);
+
 
         LoadGameMessage moveMessage = new LoadGameMessage(data.game());
         String start = getPosition(command.getMove().getStartPosition());
@@ -136,8 +141,10 @@ public class WebSocketHandler {
 
         if(data.game().isInCheckmate(opponentColor)){
             currentState = " is in checkmate";
+            data.game().setGameOver(true);
         } else if( data.game().isInStalemate(opponentColor)){
             currentState = " is in stalemate";
+            data.game().setGameOver(true);
         }else if(data.game().isInCheck(opponentColor)){
             currentState = " is in check";
         }
@@ -145,6 +152,7 @@ public class WebSocketHandler {
         if (currentState != null){
             NotificationMessage stateMessage = new NotificationMessage(opponentName + currentState);
         }
+        gameDAO.updateGame(data);
 
     }
 
@@ -195,6 +203,15 @@ public class WebSocketHandler {
             sendError(ctx, "Error: Observers can't resign");
             return;
         }
+
+        if(data.game().isGameOver()){
+            sendError(ctx, "Error: Game is over");
+            return;
+        }
+
+        data.game().setGameOver(true);
+        gameDAO.updateGame(data);
+        NotificationMessage resignMessage = new NotificationMessage(username + " resigned");
 
 
 
