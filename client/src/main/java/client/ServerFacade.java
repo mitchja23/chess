@@ -1,5 +1,6 @@
 package client;
 
+import chess.ChessMove;
 import com.google.gson.Gson;
 import model.AuthData;
 
@@ -15,7 +16,8 @@ import java.util.List;
 
 import model.GameData;
 import model.UserData;
-
+import websocket.commands.MakeMoveCommand;
+import websocket.commands.UserGameCommand;
 
 
 public class ServerFacade {
@@ -24,6 +26,7 @@ public class ServerFacade {
     private final Gson gson = new Gson();
     private final String serverUrl;
     private record GameList(List<GameData> games){};
+    private WebsocketCommunicator ws;
 
     public ServerFacade(int port) {
         this("http://localhost:" + port);
@@ -104,5 +107,39 @@ public class ServerFacade {
         var data = gson.toJson(body);
         makeRequest("PUT", "/game", data, authToken);
     }
+
+    public void connect(String authToken, int gameID, MessageObserver observer) throws ResponseErrors{
+        try{
+            ws = new WebsocketCommunicator(serverUrl, observer);
+            ws.send(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID));
+        } catch (Exception e) {
+            throw new ResponseErrors("Could not connect", e);
+        }
+    }
+
+    public void makeMove(String authToken, int gameID, ChessMove move) throws ResponseErrors{
+        try{
+            ws.send(new MakeMoveCommand(authToken, gameID, move));
+        } catch (Exception e) {
+            throw new ResponseErrors("Could not make move", e);
+        }
+    }
+
+    public void leave(String authToken, int gameID) throws  ResponseErrors{
+        try{
+            ws.send(new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, gameID));
+        } catch (Exception e) {
+            throw new ResponseErrors("Could not leave", e);
+        }
+    }
+
+    public void resign(String authToken, int gameID) throws  ResponseErrors{
+        try{
+            ws.send(new UserGameCommand(UserGameCommand.CommandType.RESIGN, authToken, gameID));
+        } catch (Exception e) {
+            throw new ResponseErrors("Could not resign", e);
+        }
+    }
+
 
 }
