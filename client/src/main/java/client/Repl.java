@@ -15,7 +15,7 @@ public class Repl {
         helpers = new ClientHelperFunctions(url);
     }
     private enum State{
-        SIGNEDIN, SIGNEDOUT, QUIT
+        SIGNEDIN, SIGNEDOUT, QUIT, GAMEPLAY
     }
 
 
@@ -66,18 +66,51 @@ public class Repl {
         }else if(words[0].equalsIgnoreCase("list")) {
             helpers.listHelper(words);
         }else if(words[0].equalsIgnoreCase("join")){
-            helpers.joinHelper(words);
+            if(helpers.joinHelper(words)){
+                state = State.GAMEPLAY;
+            }
         }else if(words[0].equalsIgnoreCase("observe")){
-            helpers.observeHelper(words);
+            if(helpers.observeHelper(words)){
+                state = State.GAMEPLAY;
+            }
         }
-
-
         else{
             System.out.println("Unknown Command");
         }
 
     }
 
+    private void gameplay(String input) {
+        String[] words = input.split(" ");
+        if (words[0].equalsIgnoreCase("help")) {
+            System.out.println("redraw: redraw the board");
+            System.out.println("leave: leave the game");
+            System.out.println("move: <START> <END>");
+            System.out.println("resign: forfeit the game");
+            System.out.println("highlight: <SQUARE>");
+            System.out.println("help: command list");
+
+        }else if(words[0].equalsIgnoreCase("redraw")){
+            helpers.redrawHelper();
+        }else if(words[0].equalsIgnoreCase("leave")){
+            if(helpers.leaveHelper()){
+                state = State.SIGNEDIN;
+            }
+        }else if(words[0].equalsIgnoreCase("resign")){
+            System.out.println("Are you sure you want to resign? input yes or no");
+            String confirm = scanner.nextLine();
+            if(confirm.equalsIgnoreCase("yes")){
+                helpers.resignHelper();
+            }else{
+                System.out.println("Resign canceled");
+            }
+
+        }
+
+        else{
+            System.out.println("Unknown Command");
+        }
+    }
 
 
 
@@ -87,7 +120,10 @@ public class Repl {
             String input = scanner.nextLine();
             if (state == State.SIGNEDOUT) {
                 handlePreLogin(input);
-            } else {
+            }else if (state == State.GAMEPLAY) {
+                    gameplay(input);
+                }
+            else {
                 handlePostLogin(input);
             }
         }

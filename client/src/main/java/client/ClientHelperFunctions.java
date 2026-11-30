@@ -27,7 +27,7 @@ public class ClientHelperFunctions implements MessageObserver{
 
         if(message.getServerMessageType() == ServerMessage.ServerMessageType.LOAD_GAME){
             currentGame = ((LoadGameMessage)message).getGame();
-            BoardUI.createBoard(currentGame.getBoard(), playerColor);
+            redrawHelper();
 
         } else if(message.getServerMessageType() == ServerMessage.ServerMessageType.ERROR){
             System.out.println(((ErrorMessage)message).getErrorMessage());
@@ -123,19 +123,20 @@ public class ClientHelperFunctions implements MessageObserver{
         }
     }
 
-    public void joinHelper(String[] args){
+    public boolean joinHelper(String[] args){
         if(args.length == 3){
             try{
                 int selectedGame = Integer.parseInt(args[1]);
                 if(games == null || selectedGame <1 || selectedGame > games.size()){
                     System.out.println("Invalid game");
-                    return;
+                    return false;
                 }
 
                 this.currentGameID = games.get(selectedGame - 1).gameID();
                 server.joinGame(token, args[2].toUpperCase(), currentGameID);
                 playerColor = args[2].toUpperCase();
                 server.connect(token, currentGameID, this);
+                return true;
 
             }catch (NumberFormatException e){
                 System.out.println("Game must be a number.");
@@ -145,20 +146,22 @@ public class ClientHelperFunctions implements MessageObserver{
         } else {
             System.out.println("Usage: join <NUMBER> <WHITE|BLACK>");
         }
+        return false;
     }
 
-    public void observeHelper(String[] args){
+    public boolean observeHelper(String[] args){
         if(args.length == 2){
             try{
                 int selectedGame = Integer.parseInt(args[1]);
                 if(games == null || selectedGame <1 || selectedGame > games.size()){
                     System.out.println("Invalid game");
-                    return;
+                    return false;
                 }
 
                 this.currentGameID = games.get(selectedGame -1).gameID();
                 playerColor = "WHITE";
                 server.connect(token, currentGameID, this);
+                return true;
 
             }catch (NumberFormatException e){
                 System.out.println("Game must be a number.");
@@ -167,6 +170,38 @@ public class ClientHelperFunctions implements MessageObserver{
             }
         } else {
             System.out.println("Usage: observe <NUMBER>");
+        }
+        return false;
+    }
+
+    public void redrawHelper(){
+        if(currentGame != null){
+            BoardUI.createBoard(currentGame.getBoard(), playerColor);
+        }else{
+            System.out.println("No game Loaded yet");
+        }
+    }
+
+    public boolean leaveHelper(){
+        try{
+            server.leave(token, currentGameID);
+            currentGame = null;
+            playerColor = null;
+
+            System.out.println("Left the game");
+            return true;
+
+        } catch (ResponseErrors e) {
+            System.out.println("Could not leave game");
+            return false;
+        }
+    }
+
+    public void resignHelper(){
+        try{
+            server.resign(token, currentGameID);
+        } catch (ResponseErrors e) {
+            System.out.println("Could not resign");
         }
     }
 
