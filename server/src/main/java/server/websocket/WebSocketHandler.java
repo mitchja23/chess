@@ -63,14 +63,12 @@ public class WebSocketHandler {
     private void connect (WsMessageContext ctx, UserGameCommand command) throws DataAccessException {
         AuthData auth = authDAO.getAuth(command.getAuthToken());
         if (auth == null){
-            ErrorMessage message = new ErrorMessage("Error: Not logged in");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: Not logged in");
             return;
         }
         GameData data = gameDAO.getGame(command.getGameID());
         if (data == null){
-            ErrorMessage message = new ErrorMessage("Error: Game does not exist");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: Game does not exist");
             return;
         }
 
@@ -93,30 +91,26 @@ public class WebSocketHandler {
     private void move(WsMessageContext ctx, MakeMoveCommand command) throws DataAccessException{
         AuthData auth = authDAO.getAuth(command.getAuthToken());
         if (auth == null){
-            ErrorMessage message = new ErrorMessage("Error: Not logged in");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: Not logged in");
             return;
         }
         GameData data = gameDAO.getGame(command.getGameID());
         if (data == null){
-            ErrorMessage message = new ErrorMessage("Error: Game does not exist");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: Game does not exist");
             return;
         }
 
         String username = auth.username();
         ChessGame.TeamColor color = getColor(username, data);
         if(color == null){
-            ErrorMessage message = new ErrorMessage("Error: Observers can't make moves");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: Observers can't make moves");
             return;
 
         }
 
 
         if(data.game().getTeamTurn() != color){
-            ErrorMessage message = new ErrorMessage("Error: Not your turn");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: Not your turn");
             return;
         }
 
@@ -124,8 +118,7 @@ public class WebSocketHandler {
             data.game().makeMove(command.getMove());
 
         }catch (InvalidMoveException ex){
-            ErrorMessage message = new ErrorMessage("Error: invalid move");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: invalid move");
             return;
         }
         gameDAO.updateGame(data);
@@ -158,14 +151,12 @@ public class WebSocketHandler {
     private void leave(WsMessageContext ctx, UserGameCommand command) throws DataAccessException{
         AuthData auth = authDAO.getAuth(command.getAuthToken());
         if (auth == null){
-            ErrorMessage message = new ErrorMessage("Error: Not logged in");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: Not logged in");
             return;
         }
         GameData data = gameDAO.getGame(command.getGameID());
         if (data == null){
-            ErrorMessage message = new ErrorMessage("Error: Game does not exist");
-            ctx.send(serializer.toJson(message));
+            sendError(ctx, "Error: Game does not exist");
             return;
         }
 
@@ -181,7 +172,7 @@ public class WebSocketHandler {
             gameDAO.updateGame(game);
         }
 
-
+        NotificationMessage leaveMessage = new NotificationMessage(username + " left the game");
 
 
 
@@ -199,11 +190,15 @@ public class WebSocketHandler {
         }
     }
 
-
     private String getPosition(ChessPosition position){
         char column = (char) ('a' + position.getColumn() - 1);
         int row = (position.getRow());
         return "" + column + row;
+    }
+
+    private void sendError(WsMessageContext ctx, String error){
+        ErrorMessage message = new ErrorMessage(error);
+        ctx.send(serializer.toJson(message));
     }
 
 
