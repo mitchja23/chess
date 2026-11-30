@@ -28,6 +28,8 @@ public class WebSocketHandler {
         this.gameDAO = gameDAO;
     }
 
+    private record AuthAndGame(AuthData auth, GameData data){}
+
     public void wsConnect(WsConnectContext ctx){
         ctx.enableAutomaticPings();
     }
@@ -62,16 +64,12 @@ public class WebSocketHandler {
     }
 
     private void connect (WsMessageContext ctx, UserGameCommand command) throws DataAccessException {
-        AuthData auth = authDAO.getAuth(command.getAuthToken());
-        if (auth == null){
-            sendError(ctx, "Error: Not logged in");
+        AuthAndGame valid = validate(ctx, command);
+        if (valid == null){
             return;
         }
-        GameData data = gameDAO.getGame(command.getGameID());
-        if (data == null){
-            sendError(ctx, "Error: Game does not exist");
-            return;
-        }
+        AuthData auth = valid.auth();
+        GameData data = valid.data();
 
         LoadGameMessage message = new LoadGameMessage(data.game());
         ctx.send(serializer.toJson(message));
@@ -90,16 +88,12 @@ public class WebSocketHandler {
     }
 
     private void move(WsMessageContext ctx, MakeMoveCommand command) throws DataAccessException{
-        AuthData auth = authDAO.getAuth(command.getAuthToken());
-        if (auth == null){
-            sendError(ctx, "Error: Not logged in");
+        AuthAndGame valid = validate(ctx, command);
+        if (valid == null){
             return;
         }
-        GameData data = gameDAO.getGame(command.getGameID());
-        if (data == null){
-            sendError(ctx, "Error: Game does not exist");
-            return;
-        }
+        AuthData auth = valid.auth();
+        GameData data = valid.data();
 
         if(data.game().isGameOver()){
             sendError(ctx, "Error: Game is over");
@@ -158,16 +152,12 @@ public class WebSocketHandler {
 
 
     private void leave(WsMessageContext ctx, UserGameCommand command) throws DataAccessException{
-        AuthData auth = authDAO.getAuth(command.getAuthToken());
-        if (auth == null){
-            sendError(ctx, "Error: Not logged in");
+        AuthAndGame valid = validate(ctx, command);
+        if (valid == null){
             return;
         }
-        GameData data = gameDAO.getGame(command.getGameID());
-        if (data == null){
-            sendError(ctx, "Error: Game does not exist");
-            return;
-        }
+        AuthData auth = valid.auth();
+        GameData data = valid.data();
 
         String username = auth.username();
         ChessGame.TeamColor color = getColor(username, data);
@@ -186,16 +176,12 @@ public class WebSocketHandler {
     }
 
     private void resign(WsMessageContext ctx, UserGameCommand command) throws DataAccessException{
-        AuthData auth = authDAO.getAuth(command.getAuthToken());
-        if (auth == null){
-            sendError(ctx, "Error: Not logged in");
+        AuthAndGame valid = validate(ctx, command);
+        if (valid == null){
             return;
         }
-        GameData data = gameDAO.getGame(command.getGameID());
-        if (data == null){
-            sendError(ctx, "Error: Game does not exist");
-            return;
-        }
+        AuthData auth = valid.auth();
+        GameData data = valid.data();
 
         String username = auth.username();
         ChessGame.TeamColor color = getColor(username, data);
@@ -217,6 +203,20 @@ public class WebSocketHandler {
 
     }
 
+    private  AuthAndGame validate(WsMessageContext ctx, UserGameCommand command) throws  DataAccessException{
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null){
+            sendError(ctx, "Error: Not logged in");
+            return null;
+        }
+        GameData data = gameDAO.getGame(command.getGameID());
+        if (data == null){
+            sendError(ctx, "Error: Game does not exist");
+            return null;
+        }
+            return new AuthAndGame(auth,data);
+
+    }
 
     private ChessGame.TeamColor getColor(String username, GameData data){
 
