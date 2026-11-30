@@ -135,7 +135,21 @@ public class WebSocketHandler {
         String moveText = username + " moved " + start + " to " + end;
         NotificationMessage moveNotification = new NotificationMessage(moveText);
 
+        ChessGame.TeamColor opponentColor = (color == ChessGame.TeamColor.WHITE) ? ChessGame.TeamColor.BLACK : ChessGame.TeamColor.WHITE;
+        String opponentName = (opponentColor == ChessGame.TeamColor.BLACK) ? data.blackUsername() : data.whiteUsername();
+        String currentState = null;
 
+        if(data.game().isInCheckmate(opponentColor)){
+            currentState = " is in checkmate";
+        } else if( data.game().isInStalemate(opponentColor)){
+            currentState = " is in stalemate";
+        }else if(data.game().isInCheck(opponentColor)){
+            currentState = " is in check";
+        }
+
+        if (currentState != null){
+            NotificationMessage stateMessage = new NotificationMessage(opponentName + currentState);
+        }
 
     }
 
