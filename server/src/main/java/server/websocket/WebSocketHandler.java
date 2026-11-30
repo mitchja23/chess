@@ -48,6 +48,7 @@ public class WebSocketHandler {
             leave(ctx, command);
 
         }else if(command.getCommandType() == UserGameCommand.CommandType.RESIGN){
+            resign(ctx, command);
 
         }else{
             return;
@@ -174,10 +175,31 @@ public class WebSocketHandler {
 
         NotificationMessage leaveMessage = new NotificationMessage(username + " left the game");
 
+    }
+
+    private void resign(WsMessageContext ctx, UserGameCommand command) throws DataAccessException{
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null){
+            sendError(ctx, "Error: Not logged in");
+            return;
+        }
+        GameData data = gameDAO.getGame(command.getGameID());
+        if (data == null){
+            sendError(ctx, "Error: Game does not exist");
+            return;
+        }
+
+        String username = auth.username();
+        ChessGame.TeamColor color = getColor(username, data);
+        if(color == null){
+            sendError(ctx, "Error: Observers can't resign");
+            return;
+        }
 
 
 
     }
+
 
     private ChessGame.TeamColor getColor(String username, GameData data){
 
