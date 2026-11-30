@@ -1,5 +1,7 @@
 package server.websocket;
 
+import chess.ChessGame;
+import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.AuthDAO;
 import dataaccess.GameDAO;
@@ -8,6 +10,7 @@ import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsMessageContext;
 import model.AuthData;
 import model.GameData;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
 import dataaccess.DataAccessException;
@@ -31,10 +34,14 @@ public class WebSocketHandler {
     public void wsMessage(WsMessageContext ctx) throws DataAccessException {
 
         UserGameCommand command = serializer.fromJson(ctx.message(), UserGameCommand.class);
+
+
         if (command.getCommandType() == UserGameCommand.CommandType.CONNECT){
             connect(ctx, command);
 
         }else if(command.getCommandType() == UserGameCommand.CommandType.MAKE_MOVE){
+            MakeMoveCommand moveCommand = serializer.fromJson(ctx.message(), MakeMoveCommand.class);
+            move(ctx, moveCommand);
 
         }else if(command.getCommandType() == UserGameCommand.CommandType.LEAVE){
 
@@ -80,6 +87,52 @@ public class WebSocketHandler {
 
         }
         NotificationMessage joinMessage = new NotificationMessage(username + " joined as " + role);
+    }
+
+    private void move(WsMessageContext ctx, MakeMoveCommand command) throws DataAccessException{
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null){
+            ErrorMessage message = new ErrorMessage("Error: Not logged in");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+        GameData data = gameDAO.getGame(command.getGameID());
+        if (data == null){
+            ErrorMessage message = new ErrorMessage("Error: Game does not exist");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+
+        ChessGame.TeamColor color;
+        String username = auth.username();
+        if(username.equals(data.whiteUsername())){
+            color = ChessGame.TeamColor.WHITE;
+        }else if(username.equals(data.blackUsername())){
+            color = ChessGame.TeamColor.BLACK;
+        }else{
+            ErrorMessage message = new ErrorMessage("Error: Observers Can't move");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+        if(data.game().getTeamTurn() != color){
+            ErrorMessage message = new ErrorMessage("Error: Not your turn");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+
+        try{
+            data.game().makeMove(command.getMove());
+
+        }catch (InvalidMoveException ex){
+            ErrorMessage message = new ErrorMessage("Error: invalid move");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+        gameDAO.updateGame(data);
+
+
+
+
 
 
     }
