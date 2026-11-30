@@ -22,6 +22,7 @@ public class WebSocketHandler {
     private final AuthDAO authDAO;
     private final GameDAO gameDAO;
     private final Gson serializer = new Gson();
+    private final ConnectionManager connections = new ConnectionManager();
 
     public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO){
         this.authDAO = authDAO;
@@ -83,8 +84,9 @@ public class WebSocketHandler {
         }else{
             role = color.toString().toLowerCase();
         }
-
+        connections.add(ctx, data.gameID());
         NotificationMessage joinMessage = new NotificationMessage(username + " joined as " + role);
+        connections.broadcastExclude(data.gameID(), ctx, joinMessage);
     }
 
     private void move(WsMessageContext ctx, MakeMoveCommand command) throws DataAccessException{
@@ -122,7 +124,6 @@ public class WebSocketHandler {
             return;
         }
 
-
         LoadGameMessage moveMessage = new LoadGameMessage(data.game());
         String start = getPosition(command.getMove().getStartPosition());
         String end = getPosition(command.getMove().getEndPosition());
@@ -143,10 +144,16 @@ public class WebSocketHandler {
             currentState = " is in check";
         }
 
+
+        gameDAO.updateGame(data);
+
+        connections.broadcast(data.gameID(), moveMessage);
+        connections.broadcastExclude(data.gameID(), ctx, moveNotification);
         if (currentState != null){
             NotificationMessage stateMessage = new NotificationMessage(opponentName + currentState);
+            connections.broadcast(data.gameID(), stateMessage);
         }
-        gameDAO.updateGame(data);
+
 
     }
 
@@ -172,6 +179,8 @@ public class WebSocketHandler {
         }
 
         NotificationMessage leaveMessage = new NotificationMessage(username + " left the game");
+        connections.broadcastExclude(data.gameID(), ctx, leaveMessage);
+        connections.remove(ctx);
 
     }
 
@@ -198,6 +207,7 @@ public class WebSocketHandler {
         data.game().setGameOver(true);
         gameDAO.updateGame(data);
         NotificationMessage resignMessage = new NotificationMessage(username + " resigned");
+        connections.broadcast(data.gameID(), resignMessage);
 
 
 
