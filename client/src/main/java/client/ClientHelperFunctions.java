@@ -1,18 +1,43 @@
 package client;
 import chess.ChessBoard;
+import chess.ChessGame;
+import com.google.gson.Gson;
 import model.AuthData;
 import model.GameData;
 import ui.BoardUI;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
 
 import java.util.List;
 
-public class ClientHelperFunctions {
+public class ClientHelperFunctions implements MessageObserver{
     private final ServerFacade server;
     private String token;
     private List<GameData> games;
+    private ChessGame currentGame;
+    private String playerColor;
+    private int currentGameID;
 
-    public ClientHelperFunctions(String url){
+    public ClientHelperFunctions (String url){
         server = new ServerFacade(url);
+    }
+
+
+    public void notify(ServerMessage message) {
+
+        if(message.getServerMessageType() == ServerMessage.ServerMessageType.LOAD_GAME){
+            currentGame = ((LoadGameMessage)message).getGame();
+            BoardUI.createBoard(currentGame.getBoard(), playerColor);
+
+        } else if(message.getServerMessageType() == ServerMessage.ServerMessageType.ERROR){
+            System.out.println(((ErrorMessage)message).getErrorMessage());
+
+        }else if(message.getServerMessageType() == ServerMessage.ServerMessageType.NOTIFICATION){
+            System.out.println(((NotificationMessage)message).getNotification());
+
+        }
     }
 
     private String openGame(String username){
