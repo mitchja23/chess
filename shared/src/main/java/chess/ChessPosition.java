@@ -33,6 +33,27 @@ public class ChessPosition {
     public int getColumn() {
         return col;
     }
+
+    public String posFormat(){
+        char column = (char) ('a' + col - 1);
+        return "" + column + row;
+    }
+
+    public static ChessPosition readPos(String square){
+        if(square == null){
+            return null;
+        }
+        square = square.toLowerCase();
+        if (!square.matches("[a-h][1-8]")){
+            return null;
+        }
+
+        int column = square.charAt(0) - 'a' + 1;
+        int row = square.charAt(1) - '0';
+
+        return new ChessPosition(row, column);
+    }
+
     @Override
     public boolean equals(Object pos){
         if (this == pos) {
@@ -44,6 +65,9 @@ public class ChessPosition {
         ChessPosition that = (ChessPosition) pos;
             return  row == that.row && col == that.col;
     }
+
+
+
     @Override
     public int hashCode() {
         return Objects.hash(row, col);

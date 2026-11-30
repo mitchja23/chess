@@ -80,20 +80,7 @@ public class GameplayClient implements MessageObserver {
         }
     }
 
-    private ChessPosition readPosition(String square){
-        if(square == null){
-            return null;
-        }
-        square = square.toLowerCase();
-        if (!square.matches("[a-h][1-8]")){
-            return null;
-        }
 
-        int column = square.charAt(0) - 'a' + 1;
-        int row = square.charAt(1) - '0';
-
-        return new ChessPosition(row, column);
-    }
 
     public void moveHelper(String[] args){
         ChessPiece.PieceType promotion = null;
@@ -103,8 +90,8 @@ public class GameplayClient implements MessageObserver {
             return;
 
         }
-        ChessPosition start = readPosition(args[1]);
-        ChessPosition end = readPosition(args[2]);
+        ChessPosition start = ChessPosition.readPos(args[1]);
+        ChessPosition end = ChessPosition.readPos(args[2]);
         if(start == null || end == null){
             System.out.println("Improper tile name");
             return;
@@ -137,7 +124,7 @@ public class GameplayClient implements MessageObserver {
             System.out.println("No game loaded");
             return;
         }
-        ChessPosition position = readPosition(args[1]);
+        ChessPosition position = ChessPosition.readPos(args[1]);
 
         if(position == null){
             System.out.println("Improper tile name");
