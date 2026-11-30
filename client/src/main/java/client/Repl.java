@@ -82,6 +82,7 @@ public class Repl {
 
     private void gameplay(String input) {
         String[] words = input.split(" ");
+        GameplayClient game = helpers.getGameplay();
         if (words[0].equalsIgnoreCase("help")) {
             System.out.println("redraw: redraw the board");
             System.out.println("leave: leave the game");
@@ -91,23 +92,23 @@ public class Repl {
             System.out.println("help: command list");
 
         }else if(words[0].equalsIgnoreCase("redraw")){
-            helpers.redrawHelper();
+            game.redrawHelper();
         }else if(words[0].equalsIgnoreCase("leave")){
-            if(helpers.leaveHelper()){
+            if(game.leaveHelper()){
                 state = State.SIGNEDIN;
             }
         }else if(words[0].equalsIgnoreCase("resign")){
             System.out.println("Are you sure you want to resign? input yes or no");
             String confirm = scanner.nextLine();
             if(confirm.equalsIgnoreCase("yes")){
-                helpers.resignHelper();
+                game.resignHelper();
             }else{
                 System.out.println("Resign canceled");
             }
         }else if(words[0].equalsIgnoreCase("move")){
-            helpers.moveHelper(words);
+            game.moveHelper(words);
         }else if(words[0].equalsIgnoreCase("highlight")){
-            helpers.highlightHelper(words);
+            game.highlightHelper(words);
         }
 
 
