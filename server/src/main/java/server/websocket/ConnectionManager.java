@@ -31,7 +31,7 @@ public class ConnectionManager {
             if(connectedGame != gameID){
                 continue;
             }
-            if(connection.equals(exclude)){
+            if(exclude != null && connection.equals(exclude)){
                 continue;
             }
             if(!connection.session.isOpen()){
