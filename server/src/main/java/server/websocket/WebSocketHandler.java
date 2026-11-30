@@ -1,6 +1,7 @@
 package server.websocket;
 
 import chess.ChessGame;
+import chess.ChessPosition;
 import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.AuthDAO;
@@ -77,15 +78,14 @@ public class WebSocketHandler {
 
         String username = auth.username();
         String role;
-        if(username.equals(data.whiteUsername())){
-            role = "white";
-        }else if(username.equals(data.blackUsername())){
-            role = "black";
 
-        }else {
+        ChessGame.TeamColor color = getColor(username, data);
+        if(color == null){
             role = "observer";
-
+        }else{
+            role = color.toString().toLowerCase();
         }
+
         NotificationMessage joinMessage = new NotificationMessage(username + " joined as " + role);
     }
 
@@ -103,17 +103,16 @@ public class WebSocketHandler {
             return;
         }
 
-        ChessGame.TeamColor color;
         String username = auth.username();
-        if(username.equals(data.whiteUsername())){
-            color = ChessGame.TeamColor.WHITE;
-        }else if(username.equals(data.blackUsername())){
-            color = ChessGame.TeamColor.BLACK;
-        }else{
-            ErrorMessage message = new ErrorMessage("Error: Observers Can't move");
+        ChessGame.TeamColor color = getColor(username, data);
+        if(color == null){
+            ErrorMessage message = new ErrorMessage("Error: Observers can't make moves");
             ctx.send(serializer.toJson(message));
             return;
+
         }
+
+
         if(data.game().getTeamTurn() != color){
             ErrorMessage message = new ErrorMessage("Error: Not your turn");
             ctx.send(serializer.toJson(message));
@@ -130,11 +129,32 @@ public class WebSocketHandler {
         }
         gameDAO.updateGame(data);
 
+        LoadGameMessage moveMessage = new LoadGameMessage(data.game());
+        String start = getPosition(command.getMove().getStartPosition());
+        String end = getPosition(command.getMove().getEndPosition());
+        String moveText = username + " moved " + start + " to " + end;
+        NotificationMessage moveNotification = new NotificationMessage(moveText);
 
 
 
+    }
+
+    private ChessGame.TeamColor getColor(String username, GameData data){
+
+        if(username.equals(data.whiteUsername())){
+            return  ChessGame.TeamColor.WHITE;
+        }else if(username.equals(data.blackUsername())){
+            return ChessGame.TeamColor.BLACK;
+        }else{
+            return null;
+        }
+    }
 
 
+    private String getPosition(ChessPosition position){
+        char column = (char) ('a' + position.getColumn() - 1);
+        int row = (position.getRow());
+        return "" + column + row;
     }
 
 
