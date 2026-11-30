@@ -85,7 +85,7 @@ public class Repl {
         if (words[0].equalsIgnoreCase("help")) {
             System.out.println("redraw: redraw the board");
             System.out.println("leave: leave the game");
-            System.out.println("move: <START> <END>");
+            System.out.println("move: <START> <END> [PROMOTION](optional)");
             System.out.println("resign: forfeit the game");
             System.out.println("highlight: <SQUARE>");
             System.out.println("help: command list");
@@ -104,7 +104,8 @@ public class Repl {
             }else{
                 System.out.println("Resign canceled");
             }
-
+        }else if(words[0].equalsIgnoreCase("move")){
+            helpers.moveHelper(words);
         }
 
         else{

@@ -1,5 +1,8 @@
 package client;
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.ChessPiece;
+import chess.ChessPosition;
 import model.AuthData;
 import model.GameData;
 import ui.BoardUI;
@@ -204,6 +207,53 @@ public class ClientHelperFunctions implements MessageObserver{
             System.out.println("Could not resign");
         }
     }
+
+    private ChessPosition readPosition(String square){
+        if(square == null){
+            return null;
+        }
+        square = square.toLowerCase();
+        if (!square.matches("[a-h][1-8]")){
+            return null;
+        }
+
+        int column = square.charAt(0) - 'a' + 1;
+        int row = square.charAt(1) - '0';
+
+        return new ChessPosition(row, column);
+    }
+
+    public void moveHelper(String[] args){
+        ChessPiece.PieceType promotion = null;
+
+        if(args.length < 3 || args.length > 4){
+            System.out.println("Usage: move <FROM> <TO> [PROMOTION](optional)");
+            return;
+
+        }
+        ChessPosition start = readPosition(args[1]);
+        ChessPosition end = readPosition(args[2]);
+        if(start == null || end == null){
+            System.out.println("Improper tile name");
+            return;
+        }
+        if(args.length == 4){
+            try{
+                promotion = ChessPiece.PieceType.valueOf(args[3].toUpperCase());
+            } catch (IllegalArgumentException e) {
+                System.out.println("Invalid promotion type");
+                return;
+            }
+
+        }
+
+            ChessMove move = new ChessMove(start, end, promotion);
+            try {
+                server.makeMove(token, currentGameID, move);
+            } catch (ResponseErrors e) {
+                System.out.println("Could not make move");
+            }
+        }
 
 
 
