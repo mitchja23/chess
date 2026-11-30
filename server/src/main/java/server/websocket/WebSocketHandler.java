@@ -1,0 +1,91 @@
+package server.websocket;
+
+import com.google.gson.Gson;
+import dataaccess.AuthDAO;
+import dataaccess.GameDAO;
+import io.javalin.websocket.WsCloseContext;
+import io.javalin.websocket.WsConnectContext;
+import io.javalin.websocket.WsMessageContext;
+import model.AuthData;
+import model.GameData;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
+import dataaccess.DataAccessException;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+
+public class WebSocketHandler {
+    private final AuthDAO authDAO;
+    private final GameDAO gameDAO;
+    private final Gson serializer = new Gson();
+
+    public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO){
+        this.authDAO = authDAO;
+        this.gameDAO = gameDAO;
+    }
+
+    public void wsConnect(WsConnectContext ctx){
+        ctx.enableAutomaticPings();
+    }
+
+    public void wsMessage(WsMessageContext ctx) throws DataAccessException {
+
+        UserGameCommand command = serializer.fromJson(ctx.message(), UserGameCommand.class);
+        if (command.getCommandType() == UserGameCommand.CommandType.CONNECT){
+            connect(ctx, command);
+
+        }else if(command.getCommandType() == UserGameCommand.CommandType.MAKE_MOVE){
+
+        }else if(command.getCommandType() == UserGameCommand.CommandType.LEAVE){
+
+        }else if(command.getCommandType() == UserGameCommand.CommandType.RESIGN){
+
+        }else{
+            return;
+        }
+
+
+    }
+
+    public void wsClose(WsCloseContext ctx){
+
+    }
+
+    private void connect (WsMessageContext ctx, UserGameCommand command) throws DataAccessException {
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null){
+            ErrorMessage message = new ErrorMessage("Error: Not logged in");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+        GameData data = gameDAO.getGame(command.getGameID());
+        if (data == null){
+            ErrorMessage message = new ErrorMessage("Error: Game does not exist");
+            ctx.send(serializer.toJson(message));
+            return;
+        }
+
+        LoadGameMessage message = new LoadGameMessage(data.game());
+        ctx.send(serializer.toJson(message));
+
+        String username = auth.username();
+        String role;
+        if(username.equals(data.whiteUsername())){
+            role = "white";
+        }else if(username.equals(data.blackUsername())){
+            role = "black";
+
+        }else {
+            role = "observer";
+
+        }
+        NotificationMessage joinMessage = new NotificationMessage(username + " joined as " + role);
+
+
+    }
+
+
+
+
+
+}
