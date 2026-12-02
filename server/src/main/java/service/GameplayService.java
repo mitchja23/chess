@@ -24,7 +24,8 @@ public class GameplayService {
     private record AuthAndGame(AuthData auth, GameData data) {
     }
 
-    private AuthAndGame validate(String authToken, Integer gameID) throws DataAccessException, BadRequestException, UnauthorizedException {
+    private AuthAndGame validate(String authToken, Integer gameID)
+            throws DataAccessException, BadRequestException, UnauthorizedException {
         if(gameID == null){
             throw new BadRequestException("Game does not exist");
         }
@@ -41,7 +42,8 @@ public class GameplayService {
 
     }
 
-    public String resign(String authToken, Integer gameID) throws DataAccessException, BadRequestException, UnauthorizedException {
+    public String resign(String authToken, Integer gameID)
+            throws DataAccessException, BadRequestException, UnauthorizedException {
         AuthAndGame valid = validate(authToken, gameID);
         AuthData auth = valid.auth();
         GameData data = valid.data();
@@ -62,7 +64,8 @@ public class GameplayService {
 
     }
 
-    public String leave(String authToken, Integer gameID) throws DataAccessException, BadRequestException, UnauthorizedException {
+    public String leave(String authToken, Integer gameID)
+            throws DataAccessException, BadRequestException, UnauthorizedException {
         AuthAndGame valid = validate(authToken, gameID);
 
         AuthData auth = valid.auth();
@@ -83,7 +86,8 @@ public class GameplayService {
 
     }
 
-    public Results.ConnectResult connect(String authToken, Integer gameID) throws DataAccessException, BadRequestException, UnauthorizedException {
+    public Results.ConnectResult connect(String authToken, Integer gameID)
+            throws DataAccessException, BadRequestException, UnauthorizedException {
         AuthAndGame valid = validate(authToken, gameID);
 
         AuthData auth = valid.auth();
@@ -94,7 +98,8 @@ public class GameplayService {
         return new Results.ConnectResult(data.game(), username, color);
     }
 
-    public Results.MoveResult move(String authToken, Integer gameID, ChessMove move) throws DataAccessException, BadRequestException, UnauthorizedException {
+    public Results.MoveResult move(String authToken, Integer gameID, ChessMove move)
+            throws DataAccessException, BadRequestException, UnauthorizedException {
         if(move == null){
             throw  new BadRequestException("Missing move");
         }
