@@ -32,7 +32,7 @@ public class Server {
             userService = new UserService(userDAO, authDAO);
             gameService = new GameService(gameDAO, authDAO);
             clearService = new ClearService(gameDAO, authDAO, userDAO);
-            webSocketHandler = new WebSocketHandler(authDAO, gameDAO);
+            webSocketHandler = new WebSocketHandler(new GameplayService(gameDAO, authDAO));
         } catch (DataAccessException ex) {
             throw new RuntimeException("failed use sqlDAOs", ex);
         }

@@ -1,17 +1,14 @@
 package server.websocket;
 
-import chess.ChessGame;
+
 import chess.ChessMove;
-import chess.ChessPosition;
-import chess.InvalidMoveException;
 import com.google.gson.Gson;
-import dataaccess.AuthDAO;
-import dataaccess.GameDAO;
 import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsMessageContext;
-import model.AuthData;
-import model.GameData;
+import service.BadRequestException;
+import service.GameplayService;
+import service.UnauthorizedException;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
@@ -19,25 +16,22 @@ import dataaccess.DataAccessException;
 import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 
+
 public class WebSocketHandler {
-    private final AuthDAO authDAO;
-    private final GameDAO gameDAO;
     private final Gson serializer = new Gson();
     private final ConnectionManager connections = new ConnectionManager();
+    private final GameplayService gameplayService;
 
-    public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO) {
-        this.authDAO = authDAO;
-        this.gameDAO = gameDAO;
+    public WebSocketHandler(GameplayService gameplayService) {
+        this.gameplayService = gameplayService;
     }
 
-    private record AuthAndGame(AuthData auth, GameData data) {
-    }
 
     public void wsConnect(WsConnectContext ctx) {
         ctx.enableAutomaticPings();
     }
 
-    public void wsMessage(WsMessageContext ctx) throws DataAccessException {
+    public void wsMessage(WsMessageContext ctx)  {
 
         UserGameCommand command = serializer.fromJson(ctx.message(), UserGameCommand.class);
 
@@ -45,22 +39,26 @@ public class WebSocketHandler {
             sendError(ctx,"Error: Invalid command");
             return;
         }
+        try{
+            if (command.getCommandType() == UserGameCommand.CommandType.CONNECT) {
+                connect(ctx, command);
 
+            } else if (command.getCommandType() == UserGameCommand.CommandType.MAKE_MOVE) {
+                MakeMoveCommand moveCommand = serializer.fromJson(ctx.message(), MakeMoveCommand.class);
+                move(ctx, moveCommand);
 
-        if (command.getCommandType() == UserGameCommand.CommandType.CONNECT) {
-            connect(ctx, command);
+            } else if (command.getCommandType() == UserGameCommand.CommandType.LEAVE) {
+                leave(ctx, command);
 
-        } else if (command.getCommandType() == UserGameCommand.CommandType.MAKE_MOVE) {
-            MakeMoveCommand moveCommand = serializer.fromJson(ctx.message(), MakeMoveCommand.class);
-            move(ctx, moveCommand);
+            } else if (command.getCommandType() == UserGameCommand.CommandType.RESIGN) {
+                resign(ctx, command);
 
-        } else if (command.getCommandType() == UserGameCommand.CommandType.LEAVE) {
-            leave(ctx, command);
+            }
 
-        } else if (command.getCommandType() == UserGameCommand.CommandType.RESIGN) {
-            resign(ctx, command);
-
+        } catch (DataAccessException | BadRequestException | UnauthorizedException ex) {
+            sendError(ctx, "Error: " + ex.getMessage() );
         }
+
 
 
     }
@@ -70,155 +68,47 @@ public class WebSocketHandler {
 
     }
 
-    private void connect(WsMessageContext ctx, UserGameCommand command) throws DataAccessException {
-        AuthAndGame valid = validate(ctx, command);
-        if (valid == null) {
-            return;
-        }
-        AuthData auth = valid.auth();
-        GameData data = valid.data();
+    private void connect(WsMessageContext ctx, UserGameCommand command) throws DataAccessException, BadRequestException, UnauthorizedException{
+        var results = gameplayService.connect(command.getAuthToken(), command.getGameID());
+        ctx.send(serializer.toJson(new LoadGameMessage(results.game())));
+        connections.add(ctx, command.getGameID());
 
-        LoadGameMessage message = new LoadGameMessage(data.game());
-        ctx.send(serializer.toJson(message));
-
-        String username = auth.username();
         String role;
 
-        ChessGame.TeamColor color = data.userColor(username);
-        if (color == null) {
+        if (results.color() == null) {
             role = "observer";
         } else {
-            role = color.toString().toLowerCase();
+            role = results.color().toString().toLowerCase();
         }
-        connections.add(ctx, data.gameID());
-        NotificationMessage joinMessage = new NotificationMessage(username + " joined as " + role);
-        connections.broadcastExclude(data.gameID(), ctx, joinMessage);
+
+        connections.broadcastExclude(command.getGameID(), ctx, new NotificationMessage(results.username() + " joined as " + role));
     }
 
-    private void move(WsMessageContext ctx, MakeMoveCommand command) throws DataAccessException {
-        if(command.getMove() == null){
-            sendError(ctx, "Error: no move");
-            return;
+    private void move(WsMessageContext ctx, MakeMoveCommand command) throws DataAccessException, BadRequestException, UnauthorizedException{
+        var results = gameplayService.move(command.getAuthToken(), command.getGameID(), command.getMove());
+
+        connections.broadcast(command.getGameID(), new LoadGameMessage(results.game()));
+        connections.broadcastExclude(command.getGameID(), ctx, new NotificationMessage(moveText(results.username(), command.getMove())));
+
+        if (results.status() != null) {
+            connections.broadcast(command.getGameID(), new NotificationMessage(results.status()));
         }
-
-        AuthAndGame valid = validate(ctx, command);
-        if (valid == null) {
-            return;
-        }
-        AuthData auth = valid.auth();
-        GameData data = valid.data();
-
-        if (data.game().isGameOver()) {
-            sendError(ctx, "Error: Game is over");
-            return;
-        }
-
-        String username = auth.username();
-        ChessGame.TeamColor color = data.userColor(username);
-        if (color == null) {
-            sendError(ctx, "Error: Observers can't make moves");
-            return;
-
-        }
-
-
-        if (data.game().getTeamTurn() != color) {
-            sendError(ctx, "Error: Not your turn");
-            return;
-        }
-
-        try {
-            data.game().makeMove(command.getMove());
-
-        } catch (InvalidMoveException ex) {
-            sendError(ctx, "Error: invalid move");
-            return;
-        }
-
-        LoadGameMessage moveMessage = new LoadGameMessage(data.game());
-        NotificationMessage moveNotification = new NotificationMessage(moveText(username, command.getMove()));
-
-
-        String currentState = updateStatus(data, color.opposite());
-        gameDAO.updateGame(data);
-        connections.broadcast(data.gameID(), moveMessage);
-        connections.broadcastExclude(data.gameID(), ctx, moveNotification);
-        if (currentState != null) {
-            NotificationMessage stateMessage = new NotificationMessage(currentState);
-            connections.broadcast(data.gameID(), stateMessage);
-        }
-
-
     }
 
-
-    private void leave(WsMessageContext ctx, UserGameCommand command) throws DataAccessException {
-        AuthAndGame valid = validate(ctx, command);
-        if (valid == null) {
-            return;
-        }
-        AuthData auth = valid.auth();
-        GameData data = valid.data();
-
-        String username = auth.username();
-        ChessGame.TeamColor color = data.userColor(username);
-
-        if (color == ChessGame.TeamColor.WHITE) {
-            GameData game = new GameData(data.gameID(), null, data.blackUsername(), data.gameName(), data.game());
-            gameDAO.updateGame(game);
-        } else if (color == ChessGame.TeamColor.BLACK) {
-            GameData game = new GameData(data.gameID(), data.whiteUsername(), null, data.gameName(), data.game());
-            gameDAO.updateGame(game);
-        }
-
+    private void leave(WsMessageContext ctx, UserGameCommand command) throws DataAccessException, BadRequestException, UnauthorizedException{
+        String username = gameplayService.leave(command.getAuthToken(), command.getGameID());
         NotificationMessage leaveMessage = new NotificationMessage(username + " left the game");
-        connections.broadcastExclude(data.gameID(), ctx, leaveMessage);
+        connections.broadcastExclude(command.getGameID(), ctx, leaveMessage);
         connections.remove(ctx);
 
     }
 
-    private void resign(WsMessageContext ctx, UserGameCommand command) throws DataAccessException {
-        AuthAndGame valid = validate(ctx, command);
-        if (valid == null) {
-            return;
-        }
-        AuthData auth = valid.auth();
-        GameData data = valid.data();
-
-        String username = auth.username();
-        ChessGame.TeamColor color = data.userColor(username);
-        if (color == null) {
-            sendError(ctx, "Error: Observers can't resign");
-            return;
-        }
-
-        if (data.game().isGameOver()) {
-            sendError(ctx, "Error: Game is over");
-            return;
-        }
-
-        data.game().setGameOver(true);
-        gameDAO.updateGame(data);
+    private void resign(WsMessageContext ctx, UserGameCommand command) throws DataAccessException, BadRequestException, UnauthorizedException{
+        String username = gameplayService.resign(command.getAuthToken(), command.getGameID());
         NotificationMessage resignMessage = new NotificationMessage(username + " resigned");
-        connections.broadcast(data.gameID(), resignMessage);
-
-
+        connections.broadcast(command.getGameID(), resignMessage);
     }
 
-    private AuthAndGame validate(WsMessageContext ctx, UserGameCommand command) throws DataAccessException {
-        AuthData auth = authDAO.getAuth(command.getAuthToken());
-        if (auth == null) {
-            sendError(ctx, "Error: Not logged in");
-            return null;
-        }
-        GameData data = gameDAO.getGame(command.getGameID());
-        if (data == null) {
-            sendError(ctx, "Error: Game does not exist");
-            return null;
-        }
-        return new AuthAndGame(auth, data);
-
-    }
 
 
     private void sendError(WsMessageContext ctx, String error) {
@@ -232,25 +122,5 @@ public class WebSocketHandler {
         String end = move.getEndPosition().posFormat();
         return username + " moved " + start + " to " + end;
     }
-
-    private String updateStatus(GameData data, ChessGame.TeamColor opponent) {
-        String opponentName = (opponent == ChessGame.TeamColor.BLACK) ? data.blackUsername() : data.whiteUsername();
-        String currentState = null;
-
-        if (data.game().isInCheckmate(opponent)) {
-            currentState = " is in checkmate";
-            data.game().setGameOver(true);
-        } else if (data.game().isInStalemate(opponent)) {
-            currentState = " is in stalemate";
-            data.game().setGameOver(true);
-        } else if (data.game().isInCheck(opponent)) {
-            currentState = " is in check";
-        }
-        if (currentState == null) {
-            return null;
-        }
-        return opponentName + currentState;
-    }
-
 
 }
