@@ -49,11 +49,22 @@ public class ChessGame {
      */
     public enum TeamColor {
         WHITE,
-        BLACK
+        BLACK;
+        public TeamColor opposite(){
+            return switch (this){
+                case WHITE -> BLACK;
+                case BLACK -> WHITE;
+            };
+        }
     }
+
+
+
+
 
     public boolean isGameOver(){
         return gameOver;
+
     }
 
     public void setGameOver(boolean gameOver){
@@ -129,7 +140,7 @@ public class ChessGame {
             }
         }
 
-        currentColor = (currentColor == TeamColor.WHITE) ? TeamColor.BLACK : TeamColor.WHITE;
+        currentColor = currentColor.opposite();
 
 
     }

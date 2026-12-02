@@ -18,7 +18,7 @@ public class GameplayClient implements MessageObserver {
     private final String token;
     private final String playerColor;
     private final int currentGameID;
-    private ChessGame currentGame;
+    private volatile ChessGame currentGame;
 
 
     public GameplayClient(ServerFacade server, String token, int gameID, String playerColor){

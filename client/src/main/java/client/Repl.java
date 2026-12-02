@@ -20,7 +20,7 @@ public class Repl {
 
 
     private void handlePreLogin(String input){
-        String[] words = input.split(" ");
+        String[] words = input.trim().split("\\s+");
         if(words[0].equalsIgnoreCase("quit")){
             state = State.QUIT;
         }else if(words[0].equalsIgnoreCase("help")){
@@ -45,7 +45,7 @@ public class Repl {
 
 
     private void handlePostLogin(String input){
-        String[] words = input.split(" ");
+        String[] words = input.trim().split("\\s+");
         if(words[0].equalsIgnoreCase("quit")){
             state = State.QUIT;
         }else if(words[0].equalsIgnoreCase("help")){
@@ -81,7 +81,7 @@ public class Repl {
     }
 
     private void gameplay(String input) {
-        String[] words = input.split(" ");
+        String[] words = input.trim().split("\\s+");
         GameplayClient game = helpers.getGameplay();
         if (words[0].equalsIgnoreCase("help")) {
             System.out.println("redraw: redraw the board");
@@ -123,6 +123,9 @@ public class Repl {
         System.out.println("Welcome to Chess. Type Help to get started.");
         while (!state.equals(State.QUIT)) {
             String input = scanner.nextLine();
+            if(input.isBlank()){
+                continue;
+            }
             if (state == State.SIGNEDOUT) {
                 handlePreLogin(input);
             }else if (state == State.GAMEPLAY) {

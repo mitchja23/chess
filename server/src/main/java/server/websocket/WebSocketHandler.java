@@ -41,6 +41,11 @@ public class WebSocketHandler {
 
         UserGameCommand command = serializer.fromJson(ctx.message(), UserGameCommand.class);
 
+        if(command == null || command.getCommandType() == null){
+            sendError(ctx,"Error: Invalid command");
+            return;
+        }
+
 
         if (command.getCommandType() == UserGameCommand.CommandType.CONNECT) {
             connect(ctx, command);
@@ -55,8 +60,6 @@ public class WebSocketHandler {
         } else if (command.getCommandType() == UserGameCommand.CommandType.RESIGN) {
             resign(ctx, command);
 
-        } else {
-            return;
         }
 
 
@@ -93,6 +96,11 @@ public class WebSocketHandler {
     }
 
     private void move(WsMessageContext ctx, MakeMoveCommand command) throws DataAccessException {
+        if(command.getMove() == null){
+            sendError(ctx, "Error: no move");
+            return;
+        }
+
         AuthAndGame valid = validate(ctx, command);
         if (valid == null) {
             return;
@@ -131,7 +139,7 @@ public class WebSocketHandler {
         NotificationMessage moveNotification = new NotificationMessage(moveText(username, command.getMove()));
 
 
-        String currentState = updateStatus(data, opposite(color));
+        String currentState = updateStatus(data, color.opposite());
         gameDAO.updateGame(data);
         connections.broadcast(data.gameID(), moveMessage);
         connections.broadcastExclude(data.gameID(), ctx, moveNotification);
@@ -218,12 +226,6 @@ public class WebSocketHandler {
         ctx.send(serializer.toJson(message));
     }
 
-    private ChessGame.TeamColor opposite(ChessGame.TeamColor color) {
-        if (color == ChessGame.TeamColor.WHITE) {
-            return ChessGame.TeamColor.BLACK;
-        }
-        return ChessGame.TeamColor.WHITE;
-    }
 
     private String moveText(String username, ChessMove move) {
         String start = move.getStartPosition().posFormat();

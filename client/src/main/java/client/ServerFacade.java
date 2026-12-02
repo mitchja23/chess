@@ -128,6 +128,8 @@ public class ServerFacade {
     public void leave(String authToken, int gameID) throws  ResponseErrors{
         try{
             ws.send(new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, gameID));
+            ws.onClose();
+            ws = null;
         } catch (Exception e) {
             throw new ResponseErrors("Could not leave", e);
         }

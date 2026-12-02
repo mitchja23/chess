@@ -21,9 +21,13 @@ public class WebsocketCommunicator extends Endpoint {
 
     }
 
+    public void onClose() throws Exception{
+        session.close();
+    }
+
     public WebsocketCommunicator(String url, MessageObserver observer) throws Exception{
         this.observer = observer;
-        URI uri = new URI(url.replace("http", "ws") + "/ws");
+        URI uri = new URI(url.replaceFirst("^http", "ws") + "/ws");
         WebSocketContainer container = ContainerProvider.getWebSocketContainer();
         this.session = container.connectToServer(this, uri);
 
